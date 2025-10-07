@@ -97,8 +97,6 @@ class LlavaMetaModel:
         self.config.mm_vision_select_feature = mm_vision_select_feature
         self.config.mm_patch_merge_type = mm_patch_merge_type
         self.config.vision_num_hidden_layers = getattr(vision_tower, "num_hidden_layers", None )
-        print(self.config.vision_num_hidden_layers)
-
         
         if not hasattr(self.config, 'add_faster_video'):
             if model_args.add_faster_video:
@@ -110,8 +108,7 @@ class LlavaMetaModel:
         if getattr(self, "mm_projector", None) is None:
             self.mm_projector = build_vision_projector(self.config, vision_cfg=vision_tower.config)
             if self.config.use_moe_classif is True:
-                self.deepstack_merger = build_vision_projector(self.config, vision_cfg=self.vision_tower.config, deepstack=self.config.vision_num_hidden_layers,)
-
+                self.deepstack_merger = build_vision_projector(self.config, vision_cfg=self.vision_tower.config, deepstack=3,)
             if "unpad" in mm_patch_merge_type:
                 embed_std = 1 / torch.sqrt(torch.tensor(self.config.hidden_size, dtype=self.dtype))
                 self.image_newline = nn.Parameter(torch.randn(self.config.hidden_size, dtype=self.dtype) * embed_std)

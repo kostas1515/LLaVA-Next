@@ -337,14 +337,10 @@ class SigLipEncoder(nn.Module):
         self.config = config
         self.layers = nn.ModuleList([SigLipEncoderLayer(config) for _ in range(config.num_hidden_layers)])
         self.gradient_checkpointing = False
-
+        
         self.use_deepstack = True
-        if self.use_deepstack is True:
-            self.deepstack_feature_list = []
-            self.deepstack_visual_indexes = list(range(config.num_hidden_layers))
-        else:
-            self.deepstack_feature_list = None
-
+        self.deepstack_feature_list = []
+        self.deepstack_indices = [8,16,24]
     # Ignore copy
     def forward(
         self,
@@ -384,7 +380,7 @@ class SigLipEncoder(nn.Module):
         all_attentions = () if output_attentions else None
 
         hidden_states = inputs_embeds
-        temp_deepstack_list = [] 
+        self.deepstack_feature_list = [] 
         for k, encoder_layer in enumerate(self.layers):
             if output_hidden_states:
                 encoder_states = encoder_states + (hidden_states,)
@@ -406,18 +402,14 @@ class SigLipEncoder(nn.Module):
 
             # deepstack
             if self.use_deepstack is True:
-                if k in self.deepstack_visual_indexes:
-                    temp_deepstack_list.append(hidden_states)
+                if k in self.deepstack_indices:
+                    self.deepstack_feature_list.append(hidden_states)
 
             if output_attentions:
                 all_attentions = all_attentions + (layer_outputs[1],)
 
         if output_hidden_states:
             encoder_states = encoder_states + (hidden_states,)
-
-        if len(self.deepstack_feature_list) > 0:
-            del self.deepstack_feature_list 
-            self.deepstack_feature_list = temp_deepstack_list
 
         if not return_dict:
             return tuple(v for v in [hidden_states, encoder_states, all_attentions] if v is not None)

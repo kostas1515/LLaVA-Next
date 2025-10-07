@@ -30,12 +30,17 @@ class SimpleResBlock(nn.Module):
 
 
 def build_vision_projector(config, delay_load=False, deepstack=0, **kwargs):
+    projector_type = getattr(config, "mm_projector_type", "linear")
     if deepstack != 0:
-        modules = [[nn.LayerNorm(config.mm_hidden_size), nn.Linear(config.mm_hidden_size, config.hidden_size), UniRect(), nn.Linear(config.hidden_size, config.hidden_size)] for _ in range(deepstack)]
+        if projector_type == "mlp2x_aglu":
+            modules = [[nn.LayerNorm(config.mm_hidden_size), nn.Linear(config.mm_hidden_size, config.hidden_size),UniRect(), nn.Linear(config.hidden_size, config.hidden_size)] for _ in range(deepstack)]
+        elif projector_type == "mlp2x_aglu_cr":
+            modules = [[nn.LayerNorm(config.mm_hidden_size), nn.Linear(config.mm_hidden_size, config.hidden_size),UniRect(config.hidden_size),nn.Linear(config.hidden_size, config.hidden_size)] for _ in range(deepstack)]
+        else:
+            modules = [[nn.LayerNorm(config.mm_hidden_size), nn.Linear(config.mm_hidden_size, config.hidden_size), nn.GELU(), nn.Linear(config.hidden_size, config.hidden_size)] for _ in range(deepstack)]
         merger =  nn.ModuleList([nn.Sequential(*m) for m in modules])
         return merger
-    projector_type = getattr(config, "mm_projector_type", "linear")
-
+    
     if projector_type == "linear":
         return nn.Linear(config.mm_hidden_size, config.hidden_size)
 

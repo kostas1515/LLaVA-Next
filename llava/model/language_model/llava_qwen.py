@@ -102,6 +102,13 @@ class LlavaQwenForCausalLM(Qwen2ForCausalLM, LlavaMetaForCausalLM):
         cache_position=None,
     ) -> Union[Tuple, CausalLMOutputWithPast]:
 
+        image_id_pos = None
+        # FIXME: this a tmp implementation
+        if getattr(self, 'kwargs_for_generation', None):
+            kwargs_for_generation = self.kwargs_for_generation
+            image_id_pos = kwargs_for_generation['image_id_pos']
+            self.kwargs_for_generation = None
+
         _input_ids = input_ids
         if inputs_embeds is None:
             (input_ids, position_ids, attention_mask, past_key_values, inputs_embeds, labels) = self.prepare_inputs_labels_for_multimodal(input_ids, position_ids, attention_mask, past_key_values, labels, images, modalities, image_sizes)
@@ -151,6 +158,7 @@ class LlavaQwenForCausalLM(Qwen2ForCausalLM, LlavaMetaForCausalLM):
             # print(self.get_model().deepstack_merger[1])
             # print(self.get_model().deepstack_merger[2])
             projected_deepstack_feature_list = [self.get_model().deepstack_merger[k](feat) for k,feat in enumerate(deepstack_feature_list)]
+            
     
             # decoder outputs consists of (dec_features, layer_state, dec_hidden, dec_attn)
             outputs = self.model(
@@ -230,6 +238,10 @@ class LlavaQwenForCausalLM(Qwen2ForCausalLM, LlavaMetaForCausalLM):
             (inputs, position_ids, attention_mask, _, inputs_embeds, _) = self.prepare_inputs_labels_for_multimodal(inputs, position_ids, attention_mask, None, None, images, modalities, image_sizes=image_sizes)
         else:
             inputs_embeds = self.get_model().embed_tokens(inputs)
+
+        if inputs is not None:
+            image_id_pos = torch.where(inputs==IMAGE_TOKEN_INDEX)
+            self.kwargs_for_generation = dict(image_id_pos=image_id_pos)
 
         return super().generate(position_ids=position_ids, attention_mask=attention_mask, inputs_embeds=inputs_embeds, **kwargs)
 

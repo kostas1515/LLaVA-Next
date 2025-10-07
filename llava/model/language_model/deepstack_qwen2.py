@@ -14,6 +14,11 @@ from transformers.utils import (
 )
 logger = logging.get_logger(__name__)
 
+def get_cosine_sim(x1,x2,):
+
+    cos = torch.nn.CosineSimilarity(dim=1)
+    return cos(x1,x2)
+
 class DeepstackQwen2Model(Qwen2Model):
     @add_start_docstrings_to_model_forward(QWEN2_INPUTS_DOCSTRING)
     def forward(
@@ -119,13 +124,25 @@ class DeepstackQwen2Model(Qwen2Model):
             if output_hidden_states:
                 all_hidden_states += (hidden_states,)
 
-            if projected_deepstack_feature_list is not None and layer_id in range(len(projected_deepstack_feature_list)):
-                for i, (b_id, l_id) in enumerate(zip(*image_id_pos)):
-                    local_features_this = projected_deepstack_feature_list[layer_id]
-                    l_vis = len(local_features_this[i])
-                    l_vis_this = min(hidden_states.shape[1], l_id+l_vis) - l_id
-                    hidden_states[b_id, l_id:l_id+l_vis] += local_features_this[i][:l_vis_this]
 
+            if projected_deepstack_feature_list is not None and layer_id < len(projected_deepstack_feature_list):
+                for i, (b_id, l_id) in enumerate(zip(*image_id_pos)):
+                    local_features_for_layer = projected_deepstack_feature_list[layer_id]
+                    l_vis = len(local_features_for_layer[i])
+                    l_vis_this = min(hidden_states.shape[1], l_id+l_vis) - l_id
+                    hidden_states[b_id, l_id:l_id+l_vis] = hidden_states[b_id, l_id:l_id+l_vis] + local_features_for_layer[i][:l_vis_this]
+            # if projected_deepstack_feature_list is not None and layer_id in range(len(projected_deepstack_feature_list)):
+            #     avg_vis_pooled_list = [vis_feat.mean(dim=1) for vis_feat in projected_deepstack_feature_list] # get the average of the patch tokens for all layers of the visual backbone 
+            #     l_vis = projected_deepstack_feature_list[0].shape[1] # get visual seq length
+            #     for i, (b_id, l_id) in enumerate(zip(*image_id_pos)):
+            #         l_vis_this = min(hidden_states.shape[1], l_id+l_vis) - l_id
+            #         avg_llm_pooled = hidden_states[b_id:b_id+1, l_id:l_id+l_vis, :].mean(dim=1) # get the average of the visual patch tokens in the current llm layer 
+            #         similarity  = [get_cosine_sim(avg_llm_pooled, avpl[b_id:b_id+1]).item() for avpl in avg_vis_pooled_list] # compute the similarity between all patch token in vis model and llm model
+            #         index = similarity.index(max(similarity)) # get the index of best suiting average visual patch token 
+            #         hidden_states[b_id, l_id:l_id+l_vis] += projected_deepstack_feature_list[index][i] # add it to the llm visual tokens
+            #         avg_vis_pooled_list[index][b_id] = torch.zeros_like(avg_vis_pooled_list[index][b_id]) # remove it from the list
+            #         print(index, b_id, avg_vis_pooled_list[index])
+            #         # print(avg_vis_pooled_list[index][b_id])
 
             if self.gradient_checkpointing and self.training:
                 layer_outputs = self._gradient_checkpointing_func(
